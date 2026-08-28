@@ -1,0 +1,37 @@
+{
+  "name": "review-skills",
+  "version": "0.1.0",
+  "description": "Evidence-based, convergence-oriented pull-request review skills with independent validation and blind evaluation.",
+  "author": {
+    "name": "s4na",
+    "url": "https://github.com/s4na"
+  },
+  "homepage": "https://github.com/s4na/review-skills",
+  "repository": "https://github.com/s4na/review-skills",
+  "license": "MIT",
+  "keywords": [
+    "code-review",
+    "pull-request",
+    "multi-agent",
+    "evaluation",
+    "software-quality"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "PR Review Skills",
+    "shortDescription": "Evidence-based full-PR review with independent validation",
+    "longDescription": "Review pull requests across the complete current state, validate findings independently, and evaluate model variants without leaking gold labels or peer outputs.",
+    "developerName": "s4na",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Code Review",
+      "Multi-agent Evaluation"
+    ],
+    "websiteURL": "https://github.com/s4na/review-skills",
+    "defaultPrompt": [
+      "Review this pull request across the complete current state.",
+      "Re-review this PR after fixes and classify remaining or new findings.",
+      "Run a blind evaluation of this review skill."
+    ]
+  }
+}

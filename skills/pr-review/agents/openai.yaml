@@ -1,0 +1,4 @@
+interface:
+  display_name: "Convergence PR Review"
+  short_description: "Full-PR review with independent validation"
+  default_prompt: "Use $pr-review to perform a complete current-state pull-request review and report only evidence-backed actionable findings."

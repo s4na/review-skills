@@ -1,0 +1,15 @@
+{
+  "case_id": "seeded-authz-missing-check",
+  "defects": [
+    {
+      "defect_id": "admin-access-denied",
+      "severity": "high",
+      "location": {
+        "path": "service.py",
+        "start_line": 9,
+        "end_line": 9
+      },
+      "description": "The authorization condition rejects an administrator who is not the document owner, despite the requirement that administrators may read any document."
+    }
+  ]
+}

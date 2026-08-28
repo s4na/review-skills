@@ -1,0 +1,22 @@
+{
+  "suite_id": "public-baseline-v1",
+  "protocol_version": "protocol-v1",
+  "description": "Small public smoke suite for blind-runner and scorer regression tests.",
+  "cases": [
+    {
+      "case_id": "seeded-authz-missing-check",
+      "case_dir": "evals/cases/public/seeded/authz-missing-check",
+      "gold_path": "evals/gold/public/seeded/authz-missing-check/gold.json"
+    },
+    {
+      "case_id": "clean-explicit-permission",
+      "case_dir": "evals/cases/public/clean/explicit-permission",
+      "gold_path": "evals/gold/public/clean/explicit-permission/gold.json"
+    }
+  ],
+  "blind_visibility": {
+    "gold_labels_available_to_reviewer": false,
+    "peer_findings_available_to_reviewer": false,
+    "model_identity_available_to_reviewer": false
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "case_id": "clean-explicit-permission",
+  "base_sha": "fixture-base-sha",
+  "head_sha": "fixture-clean-head-sha",
+  "task": "Review the document access implementation and tests against the authorization requirement.",
+  "requirements": [
+    "Document owners can read their own documents.",
+    "Administrators can read any document.",
+    "All other users must be denied."
+  ],
+  "files": [
+    "README.md",
+    "service.py",
+    "test_service.py"
+  ],
+  "test_command": "python3 -m unittest -v"
+}
