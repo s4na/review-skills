@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -57,7 +58,14 @@ def _location(value: Any) -> dict[str, Any]:
         raise ValueError("location must be an object")
 
     path = _required_text(value.get("path"), "location.path").replace("\\", "/")
-    if path.startswith("/") or path == ".." or path.startswith("../"):
+    path_parts = Path(path).parts
+    if (
+        path.startswith("/")
+        or path == ".."
+        or path.startswith("../")
+        or any(part == ".." for part in path_parts)
+        or re.match(r"^[A-Za-z]:/", path) is not None
+    ):
         raise ValueError("location.path must be repository-relative")
 
     start_line = value.get("start_line")
@@ -145,11 +153,15 @@ def normalize_document(data: Any) -> dict[str, list[dict[str, Any]]]:
     raw_findings = data.get("findings") if isinstance(data, dict) else data
     if not isinstance(raw_findings, list):
         raise ValueError("input must be a list or an object with a findings list")
+    findings = [
+        normalize_finding(raw_finding, index)
+        for index, raw_finding in enumerate(raw_findings, start=1)
+    ]
+    finding_ids = [finding["finding_id"] for finding in findings]
+    if len(set(finding_ids)) != len(finding_ids):
+        raise ValueError("finding IDs must be unique")
     return {
-        "findings": [
-            normalize_finding(raw_finding, index)
-            for index, raw_finding in enumerate(raw_findings, start=1)
-        ]
+        "findings": findings
     }
 
 

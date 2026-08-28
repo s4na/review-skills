@@ -93,9 +93,21 @@ def main() -> int:
             for declared in files:
                 if not isinstance(declared, str):
                     continue
-                if Path(declared).name.lower() in RESERVED_INPUT_NAMES:
+                normalized_declared = declared.strip().replace("\\", "/")
+                relative = Path(normalized_declared)
+                if relative.name.lower() in RESERVED_INPUT_NAMES:
                     errors.append(
                         "case manifest declares a reserved hidden-input filename: "
+                        f"{manifest_path.relative_to(ROOT)} -> {declared}"
+                    )
+                if relative.is_absolute() or ".." in relative.parts:
+                    errors.append(
+                        "case manifest declares a non-relative input path: "
+                        f"{manifest_path.relative_to(ROOT)} -> {declared}"
+                    )
+                elif not (manifest_path.parent / relative).is_file():
+                    errors.append(
+                        "case manifest declares a missing input file: "
                         f"{manifest_path.relative_to(ROOT)} -> {declared}"
                     )
 

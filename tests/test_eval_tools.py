@@ -327,7 +327,7 @@ class EvaluationToolTest(unittest.TestCase):
             def finding(finding_id: str, line: int) -> dict[str, object]:
                 return {
                     "finding_id": finding_id,
-                    "finding_type": "initial",
+                    "finding_type": "missed-initial",
                     "head_sha": "matching-head",
                     "severity": "high",
                     "confidence": "high",
@@ -336,7 +336,7 @@ class EvaluationToolTest(unittest.TestCase):
                     "trigger": "trigger",
                     "impact": "impact",
                     "correction_direction": "fix",
-                    "status": "validated",
+                    "status": "missed-initial",
                 }
 
             for suffix, predictions in {
@@ -374,6 +374,42 @@ class EvaluationToolTest(unittest.TestCase):
                     },
                 )
 
+            clean_predictions_path = root / "predictions-clean.json"
+            clean_prediction = finding("fixed-finding", 12)
+            clean_prediction["finding_type"] = "fixed"
+            clean_prediction["status"] = "fixed"
+            clean_predictions_path.write_text(
+                json.dumps({"findings": [clean_prediction]}),
+                encoding="utf-8",
+            )
+            clean_gold_path = root / "gold-clean.json"
+            clean_gold_path.write_text(
+                json.dumps(
+                    {
+                        "case_id": "clean-matching-case",
+                        "case_revision": "matching-head",
+                        "defects": [],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            clean_result = run_script(
+                "score_findings.py",
+                "--gold",
+                str(clean_gold_path),
+                "--predictions",
+                str(clean_predictions_path),
+                "--case-id",
+                "clean-matching-case",
+                "--case-revision",
+                "matching-head",
+            )
+            self.assertEqual(clean_result.returncode, 0, clean_result.stderr)
+            clean_metrics = json.loads(clean_result.stdout)["metrics"]
+            self.assertEqual(clean_metrics["predictions"], 0)
+            self.assertEqual(clean_metrics["ignored_predictions"], 1)
+            self.assertEqual(clean_metrics["recall"], 1.0)
+
     def test_normalize_findings_rejects_duplicate_related_ids_after_trimming(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             input_path = Path(directory) / "raw.json"
@@ -405,6 +441,43 @@ class EvaluationToolTest(unittest.TestCase):
 
             self.assertEqual(result.returncode, 2)
             self.assertIn("related_finding_ids", result.stderr)
+
+    def test_normalize_findings_rejects_duplicate_ids_and_traversing_paths(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+
+            def finding(finding_id: str, path: str) -> dict[str, object]:
+                return {
+                    "finding_id": finding_id,
+                    "finding_type": "initial",
+                    "head_sha": "head-1",
+                    "severity": "medium",
+                    "confidence": "high",
+                    "location": {"path": path, "start_line": 1},
+                    "evidence": "evidence",
+                    "trigger": "trigger",
+                    "impact": "impact",
+                    "correction_direction": "fix",
+                    "status": "validated",
+                }
+
+            duplicate_path = root / "duplicate.json"
+            duplicate_path.write_text(
+                json.dumps({"findings": [finding("f-1", "service.py"), finding("f-1", "other.py")]}),
+                encoding="utf-8",
+            )
+            duplicate_result = run_script("normalize_findings.py", str(duplicate_path))
+            self.assertEqual(duplicate_result.returncode, 2)
+            self.assertIn("finding IDs must be unique", duplicate_result.stderr)
+
+            traversal_path = root / "traversal.json"
+            traversal_path.write_text(
+                json.dumps({"findings": [finding("f-2", "src/../../service.py")]}),
+                encoding="utf-8",
+            )
+            traversal_result = run_script("normalize_findings.py", str(traversal_path))
+            self.assertEqual(traversal_result.returncode, 2)
+            self.assertIn("repository-relative", traversal_result.stderr)
 
     def test_blind_runner_rejects_nested_sensitive_manifest_fields(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -519,6 +592,75 @@ class EvaluationToolTest(unittest.TestCase):
             manifest = json.loads((output_dir / "run.json").read_text(encoding="utf-8"))
             self.assertEqual(manifest["status"], "failed")
             self.assertIn("reviewer output is invalid", manifest["error"])
+            self.assertFalse((output_dir / "findings.json").exists())
+
+    def test_blind_runner_rejects_output_for_a_different_case_revision(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            case_dir = root / "case"
+            output_dir = root / "output"
+            case_dir.mkdir()
+            (case_dir / "case.json").write_text(
+                json.dumps(
+                    {
+                        "case_id": "wrong-revision-output",
+                        "head_sha": "fixture-head",
+                        "files": ["input.txt"],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (case_dir / "input.txt").write_text("input", encoding="utf-8")
+            reviewer = root / "reviewer.py"
+            reviewer.write_text(
+                "import json\n"
+                "import sys\n"
+                "from pathlib import Path\n"
+                "Path(sys.argv[sys.argv.index('--output') + 1]).write_text(\n"
+                "    json.dumps({'findings': [{\n"
+                "        'finding_id': 'stale', 'finding_type': 'initial',\n"
+                "        'head_sha': 'stale-head', 'severity': 'high',\n"
+                "        'confidence': 'high', 'location': {'path': 'input.txt', 'start_line': 1},\n"
+                "        'evidence': 'evidence', 'trigger': 'trigger', 'impact': 'impact',\n"
+                "        'correction_direction': 'fix', 'status': 'validated'\n"
+                "    }]}), encoding='utf-8')\n",
+                encoding="utf-8",
+            )
+            command = (
+                f"{sys.executable} {reviewer} "
+                "--case-dir {case_dir} --output {output}"
+            )
+
+            result = run_script(
+                "run_blind_eval.py",
+                "--case-dir",
+                str(case_dir),
+                "--output-dir",
+                str(output_dir),
+                "--reviewer-command",
+                command,
+                "--protocol-version",
+                "protocol-v1",
+                "--skill-revision",
+                "skill-rev-1",
+                "--model-profile",
+                "generic-v1",
+                "--model-id",
+                "model-1",
+                "--prompt-sha256",
+                "a" * 64,
+                "--toolset",
+                "toolset-v1",
+                "--model-settings-json",
+                "{}",
+                "--timeout-seconds",
+                "60",
+            )
+
+            self.assertEqual(result.returncode, 1)
+            manifest = json.loads((output_dir / "run.json").read_text(encoding="utf-8"))
+            self.assertEqual(manifest["status"], "failed")
+            self.assertIn("does not match case revision", manifest["error"])
             self.assertFalse((output_dir / "findings.json").exists())
 
 

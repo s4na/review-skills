@@ -21,6 +21,8 @@ ACTIONABLE_FINDING_TYPES = {
     "regression",
 }
 ACTIONABLE_STATUSES = {"validated", "commented", "remaining"}
+ACTIONABLE_STATUSES.update({"missed-initial", "fix-induced", "new-scope", "regression"})
+SEVERITIES = {"critical", "high", "medium", "low", "info"}
 
 
 def _load_json(path: Path) -> Any:
@@ -66,10 +68,13 @@ def _load_gold(path: Path) -> tuple[str, str, list[dict[str, Any]]]:
             raise ValueError(f"gold defect {index}.location.path must be non-empty")
         if isinstance(start_line, bool) or not isinstance(start_line, int) or start_line < 1:
             raise ValueError(f"gold defect {index}.location.start_line must be positive")
+        severity = defect.get("severity", "medium")
+        if severity not in SEVERITIES:
+            raise ValueError(f"gold defect {index}.severity is invalid")
         result.append(
             {
                 "defect_id": defect_id.strip(),
-                "severity": defect.get("severity", "medium"),
+                "severity": severity,
                 "location": {
                     "path": path_value.strip().replace("\\", "/"),
                     "start_line": start_line,
@@ -290,7 +295,11 @@ def score(
         if actionable_predictions
         else 0.0
     )
-    recall = true_positives / len(defects) if defects else (1.0 if not predictions else 0.0)
+    recall = (
+        true_positives / len(defects)
+        if defects
+        else (1.0 if not actionable_predictions else 0.0)
+    )
     f1 = (
         2 * precision * recall / (precision + recall)
         if precision + recall

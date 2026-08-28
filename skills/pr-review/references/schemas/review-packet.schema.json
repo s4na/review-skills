@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/s4na/review-skills/schemas/review-packet.schema.json",
+  "$id": "https://github.com/s4na/review-skills/skills/pr-review/references/schemas/review-packet.schema.json",
   "title": "PR review packet",
   "type": "object",
   "additionalProperties": false,
@@ -147,7 +147,8 @@
           "run_id",
           "input_artifact",
           "output_artifact",
-          "independent_decision"
+          "independent_decision",
+          "allowed_input_roles"
         ],
         "properties": {
           "role": {
@@ -192,7 +193,9 @@
         "required": [
           "command",
           "policy",
-          "result"
+          "result",
+          "timeout_seconds",
+          "network"
         ],
         "properties": {
           "command": {

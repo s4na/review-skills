@@ -367,7 +367,18 @@ def main() -> int:
                 except ValueError as exc:
                     artifact_error = f"reviewer output is invalid: {exc}"
                 else:
-                    _write_normalized_findings(output_path, normalized)
+                    mismatched = [
+                        finding["finding_id"]
+                        for finding in normalized["findings"]
+                        if finding["head_sha"] != case_revision
+                    ]
+                    if mismatched:
+                        artifact_error = (
+                            "reviewer output head_sha does not match case revision: "
+                            + ", ".join(mismatched)
+                        )
+                    else:
+                        _write_normalized_findings(output_path, normalized)
             elif returncode == 0:
                 artifact_error = "reviewer did not create the requested output"
         stdout_path.write_text(stdout, encoding="utf-8")
