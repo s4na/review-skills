@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/s4na/review-skills/schemas/finding.schema.json",
+  "title": "PR review finding",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "finding_id",
+    "finding_type",
+    "head_sha",
+    "severity",
+    "confidence",
+    "location",
+    "evidence",
+    "trigger",
+    "impact",
+    "correction_direction",
+    "status"
+  ],
+  "properties": {
+    "finding_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "finding_type": {
+      "type": "string",
+      "enum": [
+        "initial",
+        "remaining",
+        "fixed",
+        "missed-initial",
+        "fix-induced",
+        "new-scope",
+        "regression",
+        "false-positive",
+        "accepted-tradeoff"
+      ]
+    },
+    "head_sha": {
+      "type": "string",
+      "minLength": 1
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "correctness",
+        "compatibility",
+        "security",
+        "data",
+        "performance",
+        "operations",
+        "tests",
+        "maintainability"
+      ]
+    },
+    "severity": {
+      "type": "string",
+      "enum": [
+        "critical",
+        "high",
+        "medium",
+        "low",
+        "info"
+      ]
+    },
+    "confidence": {
+      "type": "string",
+      "enum": [
+        "high",
+        "medium",
+        "low"
+      ]
+    },
+    "location": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "start_line"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "start_line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "end_line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "side": {
+          "type": "string",
+          "enum": [
+            "base",
+            "head"
+          ]
+        }
+      }
+    },
+    "evidence": {
+      "type": "string",
+      "minLength": 1
+    },
+    "trigger": {
+      "type": "string",
+      "minLength": 1
+    },
+    "impact": {
+      "type": "string",
+      "minLength": 1
+    },
+    "correction_direction": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "candidate",
+        "validated",
+        "commented",
+        "remaining",
+        "fixed",
+        "missed-initial",
+        "fix-induced",
+        "new-scope",
+        "regression",
+        "false-positive",
+        "accepted-tradeoff"
+      ]
+    },
+    "related_finding_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    }
+  }
+}

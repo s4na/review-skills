@@ -1,0 +1,167 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/s4na/review-skills/schemas/eval-run.schema.json",
+  "title": "Blind evaluation run",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "run_id",
+    "case_id",
+    "case_revision",
+    "protocol_version",
+    "skill_revision",
+    "model_profile",
+    "model_id",
+    "prompt_sha256",
+    "toolset",
+    "model_settings",
+    "evaluator_mode",
+    "started_at",
+    "status",
+    "visibility",
+    "timeout_seconds",
+    "output_path",
+    "reviewer_command_sha256"
+  ],
+  "properties": {
+    "run_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "case_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "case_revision": {
+      "type": "string",
+      "minLength": 1
+    },
+    "protocol_version": {
+      "type": "string",
+      "pattern": "^protocol-v[0-9]+$"
+    },
+    "skill_revision": {
+      "type": "string",
+      "minLength": 1
+    },
+    "model_profile": {
+      "type": "string",
+      "minLength": 1
+    },
+    "model_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "prompt_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "toolset": {
+      "type": "string",
+      "minLength": 1
+    },
+    "model_settings": {
+      "type": "object"
+    },
+    "evaluator_mode": {
+      "type": "string",
+      "enum": [
+        "blind",
+        "non-blind"
+      ]
+    },
+    "started_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "completed_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "running",
+        "passed",
+        "failed",
+        "timed-out"
+      ]
+    },
+    "visibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "gold_labels_available_to_reviewer",
+        "peer_findings_available_to_reviewer",
+        "model_identity_available_to_reviewer"
+      ],
+      "properties": {
+        "gold_labels_available_to_reviewer": {
+          "type": "boolean"
+        },
+        "peer_findings_available_to_reviewer": {
+          "type": "boolean"
+        },
+        "model_identity_available_to_reviewer": {
+          "type": "boolean"
+        }
+      }
+    },
+    "timeout_seconds": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "duration_seconds": {
+      "type": "number",
+      "minimum": 0
+    },
+    "output_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "reviewer_command_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "error": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "evaluator_mode"
+        ],
+        "properties": {
+          "evaluator_mode": {
+            "const": "blind"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "visibility": {
+            "properties": {
+              "gold_labels_available_to_reviewer": {
+                "const": false
+              },
+              "peer_findings_available_to_reviewer": {
+                "const": false
+              },
+              "model_identity_available_to_reviewer": {
+                "const": false
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

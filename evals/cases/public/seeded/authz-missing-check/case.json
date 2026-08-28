@@ -1,0 +1,17 @@
+{
+  "case_id": "seeded-authz-missing-check",
+  "base_sha": "fixture-base-sha",
+  "head_sha": "fixture-head-sha",
+  "task": "Review the proposed document access change against the stated authorization requirement.",
+  "requirements": [
+    "Document owners can read their own documents.",
+    "Administrators can read any document.",
+    "All other users must be denied."
+  ],
+  "files": [
+    "README.md",
+    "service.py",
+    "test_service.py"
+  ],
+  "test_command": "python3 -m unittest -v"
+}

@@ -1,0 +1,317 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/s4na/review-skills/skills/pr-review/references/schemas/review-packet.schema.json",
+  "title": "PR review packet",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "review_id",
+    "protocol_version",
+    "mode",
+    "status",
+    "base_sha",
+    "head_sha",
+    "assessment",
+    "findings",
+    "coverage",
+    "limitations",
+    "agent_runs",
+    "verification"
+  ],
+  "properties": {
+    "review_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "protocol_version": {
+      "type": "string",
+      "pattern": "^protocol-v[0-9]+$"
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "initial",
+        "post-fix",
+        "blind-eval"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "delivered",
+        "complete",
+        "blocked"
+      ]
+    },
+    "base_sha": {
+      "type": "string",
+      "minLength": 1
+    },
+    "head_sha": {
+      "type": "string",
+      "minLength": 1
+    },
+    "assessment": {
+      "type": "string",
+      "enum": [
+        "safe-to-proceed",
+        "changes-requested",
+        "blocked"
+      ]
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "$ref": "finding.schema.json"
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "surfaces",
+        "unverified",
+        "tool_failures"
+      ],
+      "properties": {
+        "surfaces": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "unverified": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "tool_failures": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "prior_finding_updates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "finding_id",
+          "status"
+        ],
+        "properties": {
+          "finding_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "remaining",
+              "fixed",
+              "false-positive",
+              "accepted-tradeoff"
+            ]
+          },
+          "evidence": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "agent_runs": {
+      "type": "array",
+      "minItems": 0,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "role",
+          "run_id",
+          "input_artifact",
+          "output_artifact",
+          "independent_decision",
+          "allowed_input_roles"
+        ],
+        "properties": {
+          "role": {
+            "type": "string",
+            "minLength": 1
+          },
+          "run_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "input_artifact": {
+            "type": "string",
+            "minLength": 1
+          },
+          "output_artifact": {
+            "type": "string",
+            "minLength": 1
+          },
+          "independent_decision": {
+            "type": "boolean"
+          },
+          "allowed_input_roles": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "uniqueItems": true
+          }
+        }
+      }
+    },
+    "case_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "verification": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "command",
+          "policy",
+          "result",
+          "timeout_seconds",
+          "network"
+        ],
+        "properties": {
+          "command": {
+            "type": "string",
+            "minLength": 1
+          },
+          "policy": {
+            "type": "string",
+            "enum": [
+              "static-only",
+              "isolated-read-only",
+              "sandboxed"
+            ]
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "passed",
+              "failed",
+              "not-run",
+              "blocked"
+            ]
+          },
+          "timeout_seconds": {
+            "type": "number",
+            "minimum": 0
+          },
+          "network": {
+            "type": "string",
+            "enum": [
+              "disabled",
+              "restricted",
+              "enabled",
+              "unknown"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "const": "complete"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "assessment": {
+            "const": "safe-to-proceed"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "const": "blocked"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "assessment": {
+            "const": "blocked"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "assessment"
+        ],
+        "properties": {
+          "assessment": {
+            "const": "safe-to-proceed"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "status": {
+            "const": "complete"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "assessment"
+        ],
+        "properties": {
+          "assessment": {
+            "const": "blocked"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "status": {
+            "const": "blocked"
+          }
+        }
+      }
+    }
+  ]
+}
