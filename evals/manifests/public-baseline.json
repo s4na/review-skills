@@ -5,11 +5,13 @@
   "cases": [
     {
       "case_id": "seeded-authz-missing-check",
+      "case_revision": "fixture-head-sha",
       "case_dir": "evals/cases/public/seeded/authz-missing-check",
       "gold_path": "evals/gold/public/seeded/authz-missing-check/gold.json"
     },
     {
       "case_id": "clean-explicit-permission",
+      "case_revision": "fixture-clean-head-sha",
       "case_dir": "evals/cases/public/clean/explicit-permission",
       "gold_path": "evals/gold/public/clean/explicit-permission/gold.json"
     }

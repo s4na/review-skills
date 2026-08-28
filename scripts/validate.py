@@ -8,6 +8,8 @@ import py_compile
 import sys
 from pathlib import Path
 
+from run_blind_eval import RESERVED_INPUT_NAMES
+
 
 ROOT = Path(__file__).resolve().parents[1]
 REQUIRED_FILES = [
@@ -70,14 +72,32 @@ def main() -> int:
     case_root = ROOT / "evals/cases"
     if case_root.exists():
         for path in case_root.rglob("*"):
-            if path.is_file() and path.name.lower() in {
-                "gold.json",
-                "gold_labels.json",
-                "answer-key.json",
-            }:
+            if path.is_file() and path.name.lower() in RESERVED_INPUT_NAMES:
                 errors.append(
                     f"gold labels must stay outside reviewer case directories: {path.relative_to(ROOT)}"
                 )
+
+        for manifest_path in case_root.rglob("case.json"):
+            try:
+                manifest = _load(manifest_path)
+            except ValueError as exc:
+                errors.append(str(exc))
+                continue
+            if not isinstance(manifest, dict):
+                errors.append(f"case manifest must be an object: {manifest_path.relative_to(ROOT)}")
+                continue
+            files = manifest.get("files", [])
+            if not isinstance(files, list):
+                errors.append(f"case manifest files must be a list: {manifest_path.relative_to(ROOT)}")
+                continue
+            for declared in files:
+                if not isinstance(declared, str):
+                    continue
+                if Path(declared).name.lower() in RESERVED_INPUT_NAMES:
+                    errors.append(
+                        "case manifest declares a reserved hidden-input filename: "
+                        f"{manifest_path.relative_to(ROOT)} -> {declared}"
+                    )
 
     for path in sorted((ROOT / "scripts").glob("*.py")):
         try:

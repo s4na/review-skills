@@ -7,6 +7,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shlex
 import shutil
 import signal
@@ -18,6 +19,8 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+
+from normalize_findings import load_normalized
 
 
 RESERVED_INPUT_NAMES = {
@@ -42,6 +45,20 @@ SENSITIVE_MANIFEST_KEYS = {
 }
 
 
+def _sensitive_manifest_paths(value: Any, path: str = "$") -> list[str]:
+    paths: list[str] = []
+    if isinstance(value, dict):
+        for key, nested in value.items():
+            key_path = f"{path}.{key}"
+            if isinstance(key, str) and key.lower() in SENSITIVE_MANIFEST_KEYS:
+                paths.append(key_path)
+            paths.extend(_sensitive_manifest_paths(nested, key_path))
+    elif isinstance(value, list):
+        for index, nested in enumerate(value):
+            paths.extend(_sensitive_manifest_paths(nested, f"{path}[{index}]"))
+    return paths
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
@@ -57,11 +74,11 @@ def _load_case_manifest(case_dir: Path) -> tuple[dict[str, Any], list[str]]:
     if not isinstance(data, dict):
         raise ValueError(f"case manifest must be an object: {case_manifest}")
 
-    forbidden_keys = sorted(SENSITIVE_MANIFEST_KEYS.intersection(data))
-    if forbidden_keys:
+    forbidden_paths = _sensitive_manifest_paths(data)
+    if forbidden_paths:
         raise ValueError(
             "case manifest contains forbidden blind-evaluation fields: "
-            + ", ".join(forbidden_keys)
+            + ", ".join(forbidden_paths)
         )
 
     files = data.get("files")
@@ -174,6 +191,13 @@ def _write_manifest(path: Path, manifest: dict[str, Any]) -> None:
     )
 
 
+def _write_normalized_findings(path: Path, findings: dict[str, Any]) -> None:
+    path.write_text(
+        json.dumps(findings, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+
+
 def _text_output(value: str | bytes | None) -> str:
     if value is None:
         return ""
@@ -182,16 +206,43 @@ def _text_output(value: str | bytes | None) -> str:
     return value
 
 
+def _required_text(value: str | None, field: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{field} must be non-empty")
+    return value.strip()
+
+
+def _sha256(value: str | None, field: str) -> str:
+    normalized = _required_text(value, field).lower()
+    if re.fullmatch(r"[0-9a-f]{64}", normalized) is None:
+        raise ValueError(f"{field} must be a 64-character lowercase hexadecimal SHA-256")
+    return normalized
+
+
+def _json_object(value: str | None, field: str) -> dict[str, Any]:
+    raw = _required_text(value, field)
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"{field} must be valid JSON: {exc}") from exc
+    if not isinstance(parsed, dict):
+        raise ValueError(f"{field} must encode a JSON object")
+    return parsed
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--case-dir", required=True, type=Path)
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument("--reviewer-command", required=True)
-    parser.add_argument("--protocol-version", default="protocol-v1")
-    parser.add_argument("--skill-revision", default="working-tree")
-    parser.add_argument("--model-profile", default="unknown")
-    parser.add_argument("--model-id")
-    parser.add_argument("--timeout-seconds", type=int, default=600)
+    parser.add_argument("--protocol-version", required=True)
+    parser.add_argument("--skill-revision", required=True)
+    parser.add_argument("--model-profile", required=True)
+    parser.add_argument("--model-id", required=True)
+    parser.add_argument("--prompt-sha256", required=True)
+    parser.add_argument("--toolset", required=True)
+    parser.add_argument("--model-settings-json", required=True)
+    parser.add_argument("--timeout-seconds", required=True, type=int)
     parser.add_argument("--run-id")
     args = parser.parse_args()
 
@@ -213,6 +264,15 @@ def main() -> int:
     try:
         case_id = _load_case_id(case_dir)
         case_revision = _case_revision(case_dir)
+        if case_revision is None:
+            raise ValueError("case manifest must include a non-empty head_sha or revision")
+        protocol_version = _required_text(args.protocol_version, "protocol version")
+        skill_revision = _required_text(args.skill_revision, "skill revision")
+        model_profile = _required_text(args.model_profile, "model profile")
+        model_id = _required_text(args.model_id, "model id")
+        prompt_sha256 = _sha256(args.prompt_sha256, "prompt sha256")
+        toolset = _required_text(args.toolset, "toolset")
+        model_settings = _json_object(args.model_settings_json, "model settings JSON")
     except (OSError, ValueError) as exc:
         print(f"run_blind_eval: {exc}", file=sys.stderr)
         return 2
@@ -237,10 +297,14 @@ def main() -> int:
         "run_id": run_id,
         "case_id": case_id,
         "case_revision": case_revision,
-        "protocol_version": args.protocol_version,
-        "skill_revision": args.skill_revision,
-        "model_profile": args.model_profile,
-        "model_id": args.model_id,
+        "protocol_version": protocol_version,
+        "skill_revision": skill_revision,
+        "model_profile": model_profile,
+        "model_id": model_id,
+        "prompt_sha256": prompt_sha256,
+        "toolset": toolset,
+        "model_settings": model_settings,
+        "timeout_seconds": args.timeout_seconds,
         "evaluator_mode": "blind",
         "started_at": _now(),
         "completed_at": None,
@@ -261,7 +325,22 @@ def main() -> int:
         if key in {"PATH", "LANG", "LC_ALL", "SystemRoot"}
     }
     environment["PR_REVIEW_BLIND"] = "1"
+    environment["PR_REVIEW_PROTOCOL_VERSION"] = protocol_version
+    environment["PR_REVIEW_SKILL_REVISION"] = skill_revision
+    environment["PR_REVIEW_MODEL_PROFILE"] = model_profile
+    environment["PR_REVIEW_PROMPT_SHA256"] = prompt_sha256
+    environment["PR_REVIEW_TOOLSET"] = toolset
+    environment["PR_REVIEW_MODEL_SETTINGS_JSON"] = json.dumps(
+        model_settings,
+        ensure_ascii=False,
+        sort_keys=True,
+    )
+    environment["PR_REVIEW_TIMEOUT_SECONDS"] = str(args.timeout_seconds)
     started = time.monotonic()
+    stdout = ""
+    stderr = ""
+    returncode: int | None = None
+    artifact_error: str | None = None
     try:
         with tempfile.TemporaryDirectory(prefix="review-blind-") as staging_root:
             staged_case_dir = Path(staging_root) / "case"
@@ -282,21 +361,30 @@ def main() -> int:
                 environment,
                 args.timeout_seconds,
             )
-            if staged_output_path.exists():
-                shutil.copy2(staged_output_path, output_path)
+            if returncode == 0 and staged_output_path.exists():
+                try:
+                    normalized = load_normalized(staged_output_path)
+                except ValueError as exc:
+                    artifact_error = f"reviewer output is invalid: {exc}"
+                else:
+                    _write_normalized_findings(output_path, normalized)
+            elif returncode == 0:
+                artifact_error = "reviewer did not create the requested output"
         stdout_path.write_text(stdout, encoding="utf-8")
         stderr_path.write_text(stderr, encoding="utf-8")
-        manifest["status"] = "passed" if returncode == 0 and output_path.exists() else "failed"
+        manifest["status"] = "passed" if returncode == 0 and artifact_error is None else "failed"
         if returncode != 0:
             manifest["error"] = f"reviewer exited with code {returncode}"
-        elif not output_path.exists():
-            manifest["error"] = "reviewer did not create the requested output"
+        elif artifact_error is not None:
+            manifest["error"] = artifact_error
     except subprocess.TimeoutExpired as exc:
         stdout_path.write_text(_text_output(exc.stdout), encoding="utf-8")
         stderr_path.write_text(_text_output(exc.stderr), encoding="utf-8")
         manifest["status"] = "timed-out"
         manifest["error"] = f"reviewer exceeded {args.timeout_seconds} seconds"
     except (OSError, ValueError) as exc:
+        stdout_path.write_text(stdout, encoding="utf-8")
+        stderr_path.write_text(stderr, encoding="utf-8")
         manifest["status"] = "failed"
         manifest["error"] = str(exc)
 

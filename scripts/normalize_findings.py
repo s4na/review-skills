@@ -129,13 +129,14 @@ def normalize_finding(raw: Any, index: int) -> dict[str, Any]:
 
     if "related_finding_ids" in raw:
         related = raw["related_finding_ids"]
-        if (
-            not isinstance(related, list)
-            or not all(isinstance(item, str) and item.strip() for item in related)
-            or len(set(related)) != len(related)
+        if not isinstance(related, list) or not all(
+            isinstance(item, str) and item.strip() for item in related
         ):
             raise ValueError(f"finding {index}.related_finding_ids is invalid")
-        finding["related_finding_ids"] = [item.strip() for item in related]
+        normalized_related = [item.strip() for item in related]
+        if len(set(normalized_related)) != len(normalized_related):
+            raise ValueError(f"finding {index}.related_finding_ids is invalid")
+        finding["related_finding_ids"] = normalized_related
 
     return finding
 

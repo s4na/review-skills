@@ -232,5 +232,83 @@
         }
       }
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "const": "complete"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "assessment": {
+            "const": "safe-to-proceed"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "const": "blocked"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "assessment": {
+            "const": "blocked"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "assessment"
+        ],
+        "properties": {
+          "assessment": {
+            "const": "safe-to-proceed"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "status": {
+            "const": "complete"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "assessment"
+        ],
+        "properties": {
+          "assessment": {
+            "const": "blocked"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "status": {
+            "const": "blocked"
+          }
+        }
+      }
+    }
+  ]
 }

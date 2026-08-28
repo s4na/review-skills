@@ -22,7 +22,7 @@ The reviewer process must not receive:
 - hidden holdout paths;
 - an evaluator's suspected defect description.
 
-Use a fresh context and an isolated temporary staging directory for each run. The runner copies only the case input into the staging directory and gives the reviewer a staging-only output path; it copies the output back after the reviewer exits. This prevents the reviewer from reaching sibling gold files or peer artifacts by walking parent directories. The scoring side may read gold labels, but never passes them into the reviewer command.
+Use a fresh context and an isolated temporary staging directory for each run. The runner copies only the case input into the staging directory and gives the reviewer a staging-only output path; it copies the output back after the reviewer exits. This prevents the reviewer from reaching sibling gold files or peer artifacts by walking parent directories. The scoring side may read gold labels, but never passes them into the reviewer command. The scorer must receive the expected case ID and immutable case revision and reject gold or prediction artifacts with a mismatched identity.
 
 This runner is an evaluation harness, not an OS security sandbox. It protects the normal information flow for a cooperative reviewer and minimizes inherited environment/path exposure. A reviewer treated as actively malicious must run inside a container or VM with no repository mount, credentials, network access, or process inspection; that sandbox is a host responsibility.
 
@@ -58,7 +58,7 @@ Repeat each case enough times to estimate nondeterminism. Keep the case, protoco
 
 At minimum report:
 
-- actionable finding precision, recall, and F1;
+- actionable finding precision, recall, and F1 (non-actionable lifecycle records are excluded);
 - critical/high defect recall;
 - false-positive rate and signal-to-noise ratio;
 - missed-initial, fix-induced, and regression detection;

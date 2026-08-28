@@ -1,5 +1,6 @@
 {
   "case_id": "seeded-authz-missing-check",
+  "case_revision": "fixture-head-sha",
   "defects": [
     {
       "defect_id": "admin-access-denied",

@@ -7,13 +7,21 @@
   "required": [
     "run_id",
     "case_id",
+    "case_revision",
     "protocol_version",
     "skill_revision",
     "model_profile",
+    "model_id",
+    "prompt_sha256",
+    "toolset",
+    "model_settings",
     "evaluator_mode",
     "started_at",
     "status",
-    "visibility"
+    "visibility",
+    "timeout_seconds",
+    "output_path",
+    "reviewer_command_sha256"
   ],
   "properties": {
     "run_id": {
@@ -25,10 +33,8 @@
       "minLength": 1
     },
     "case_revision": {
-      "type": [
-        "string",
-        "null"
-      ]
+      "type": "string",
+      "minLength": 1
     },
     "protocol_version": {
       "type": "string",
@@ -43,10 +49,19 @@
       "minLength": 1
     },
     "model_id": {
-      "type": [
-        "string",
-        "null"
-      ]
+      "type": "string",
+      "minLength": 1
+    },
+    "prompt_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "toolset": {
+      "type": "string",
+      "minLength": 1
+    },
+    "model_settings": {
+      "type": "object"
     },
     "evaluator_mode": {
       "type": "string",
@@ -85,15 +100,19 @@
       ],
       "properties": {
         "gold_labels_available_to_reviewer": {
-          "const": false
+          "type": "boolean"
         },
         "peer_findings_available_to_reviewer": {
-          "const": false
+          "type": "boolean"
         },
         "model_identity_available_to_reviewer": {
-          "const": false
+          "type": "boolean"
         }
       }
+    },
+    "timeout_seconds": {
+      "type": "integer",
+      "minimum": 1
     },
     "duration_seconds": {
       "type": "number",
@@ -113,5 +132,36 @@
         "null"
       ]
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "evaluator_mode"
+        ],
+        "properties": {
+          "evaluator_mode": {
+            "const": "blind"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "visibility": {
+            "properties": {
+              "gold_labels_available_to_reviewer": {
+                "const": false
+              },
+              "peer_findings_available_to_reviewer": {
+                "const": false
+              },
+              "model_identity_available_to_reviewer": {
+                "const": false
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }
